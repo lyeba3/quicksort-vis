@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quicksort — Visualizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#000000;
+    --fg:#ffffff;
+    --hair: rgba(255,255,255,0.16);
+    --hair-strong: rgba(255,255,255,0.32);
+    --dim: rgba(255,255,255,0.06);
+    --mid: rgba(255,255,255,0.45);
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background:var(--bg);
+    color:var(--fg);
+    font-family:'IBM Plex Mono', monospace;
+    min-height:100vh;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{ max-width:1180px; margin:0 auto; padding:36px 28px 60px; }
+
+  /* ---------- header ---------- */
+  header{ display:flex; justify-content:space-between; align-items:flex-end; gap:24px;
+    border-bottom:1px solid var(--hair-strong); padding-bottom:18px; margin-bottom:28px; flex-wrap:wrap;}
+  .brand h1{
+    font-family:'Space Grotesk', sans-serif; font-weight:700;
+    font-size:clamp(28px,5vw,46px); letter-spacing:-0.02em; margin:0; line-height:1;
+  }
+  .brand h1 span{ color:var(--mid); font-weight:500; }
+  .brand p{ margin:6px 0 0; color:var(--mid); font-size:13px; letter-spacing:0.02em; }
+  .complexity{ text-align:right; font-size:11px; color:var(--mid); line-height:1.7; }
+  .complexity b{ color:var(--fg); font-weight:600; }
+
+  /* ---------- pointer lane + bars ---------- */
+  .stage{ border:1px solid var(--hair-strong); padding:0; position:relative; margin-bottom:0; background:
+      repeating-linear-gradient(to right, var(--hair) 0 1px, transparent 1px 100%);
+  }
+  .lane{ height:34px; position:relative; border-bottom:1px solid var(--hair); }
+  .flag{
+    position:absolute; bottom:0; transform:translateX(-50%);
+    display:flex; flex-direction:column; align-items:center; transition:left 0.18s ease;
+  }
+  .flag .tri{ width:0; height:0; border-left:6px solid transparent; border-right:6px solid transparent; border-top:7px solid var(--fg); }
+  .flag .lbl{ font-size:11px; font-weight:600; margin-bottom:2px; background:var(--fg); color:var(--bg); padding:1px 5px; border-radius:2px; letter-spacing:0.04em; }
+  .flag.p .lbl{ background:transparent; border:1px solid var(--fg); color:var(--fg); }
+
+  .bars{ display:flex; align-items:flex-end; height:340px; padding:18px 10px 0; gap:3px; }
+  .bar{ flex:1; min-width:2px; position:relative; background:var(--dim); border:1px solid var(--mid);
+    border-bottom:none; transition: height .22s ease, background .15s ease, border-color .15s ease, opacity .15s ease; }
+  .bar .val{ position:absolute; top:-18px; left:50%; transform:translateX(-50%); font-size:10px; color:var(--mid); white-space:nowrap; }
+  .bar.active{ font-size:0; }
+  .bar.inrange{ background:rgba(255,255,255,0.13); border-color:rgba(255,255,255,0.7); }
+  .bar.compare{ border-color:var(--fg);
+    background:repeating-linear-gradient(135deg, #ffffff 0 5px, #000000 5px 10px); }
+  .bar.pivot{ background:var(--fg); border-color:var(--fg); }
+  .bar.pivot .val{ color:var(--fg); }
+  .bar.sorted{ background:rgba(255,255,255,0.85); border-color:#fff; }
+  .bar.sorted::after{ content:''; position:absolute; left:50%; bottom:-7px; width:4px; height:4px; background:var(--fg);
+    border-radius:50%; transform:translateX(-50%); }
+  .bar.flash{ animation:flash .32s ease; }
+  @keyframes flash{ 0%{ filter:invert(1); } 100%{ filter:invert(0); } }
+  .axis{ height:14px; border-top:1px solid var(--hair-strong); }
+
+  /* ---------- info strip ---------- */
+  .info{ display:grid; grid-template-columns: 1.3fr 2fr 1.3fr; border:1px solid var(--hair-strong); border-top:none; }
+  .info > div{ padding:14px 18px; border-right:1px solid var(--hair); }
+  .info > div:last-child{ border-right:none; }
+  .info h3{ margin:0 0 8px; font-family:'Space Grotesk',sans-serif; font-size:11px; letter-spacing:0.12em; color:var(--mid); font-weight:600; text-transform:uppercase; }
+  .stats-row{ display:flex; justify-content:space-between; font-size:13px; margin-bottom:4px; }
+  .stats-row b{ font-weight:600; }
+  #status{ font-size:13px; line-height:1.5; min-height:38px; }
+  #stack{ font-size:12px; color:var(--mid); line-height:1.6; word-break:break-word; }
+  #stack b{ color:var(--fg); }
+
+  /* ---------- controls ---------- */
+  .controls{ margin-top:26px; display:grid; grid-template-columns: repeat(4,1fr); gap:18px; }
+  .ctrl{ border:1px solid var(--hair); padding:14px 16px; }
+  .ctrl label{ display:flex; justify-content:space-between; font-size:11px; letter-spacing:0.06em; color:var(--mid); text-transform:uppercase; margin-bottom:10px; }
+  .ctrl label span.val{ color:var(--fg); }
+  input[type=range]{ width:100%; -webkit-appearance:none; height:2px; background:var(--hair-strong); outline:none; }
+  input[type=range]::-webkit-slider-thumb{ -webkit-appearance:none; width:12px; height:12px; background:var(--fg); border-radius:50%; cursor:pointer; }
+  input[type=range]::-moz-range-thumb{ width:12px; height:12px; background:var(--fg); border-radius:50%; border:none; cursor:pointer; }
+
+  .row{ display:flex; gap:10px; flex-wrap:wrap; }
+  button, .text-ctrl input{
+    font-family:'IBM Plex Mono', monospace; font-size:12px; letter-spacing:0.03em;
+    background:transparent; color:var(--fg); border:1px solid var(--hair-strong);
+    padding:9px 14px; cursor:pointer; transition: background .15s, color .15s;
+  }
+  button:hover{ background:var(--fg); color:var(--bg); }
+  button:disabled{ opacity:0.3; cursor:not-allowed; }
+  button:disabled:hover{ background:transparent; color:var(--fg); }
+  button.primary{ background:var(--fg); color:var(--bg); font-weight:600; }
+  button.primary:hover{ background:transparent; color:var(--fg); }
+  .text-ctrl{ display:flex; gap:0; grid-column: span 2; }
+  .text-ctrl input{ flex:1; border-right:none; }
+  .text-ctrl button{ white-space:nowrap; }
+  .actions{ grid-column: span 4; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; }
+  .actions .row{ flex:1; }
+  .hint{ font-size:11px; color:var(--mid); }
+  .hint kbd{ border:1px solid var(--hair-strong); padding:1px 5px; border-radius:2px; font-size:10px; }
+
+  footer{ margin-top:34px; padding-top:18px; border-top:1px solid var(--hair); font-size:11px; color:var(--mid); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;}
+
+  @media (max-width:760px){
+    .controls{ grid-template-columns: repeat(2,1fr); }
+    .text-ctrl{ grid-column: span 2; }
+    .actions{ grid-column: span 2; }
+    .info{ grid-template-columns: 1fr; }
+    .info > div{ border-right:none; border-bottom:1px solid var(--hair); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <h1>QUICK<span>SORT</span></h1>
+      <p>partitioning, one comparison at a time — an interactive sort visualizer</p>
+    </div>
+    <div class="complexity">
+      best <b>O(n log n)</b> · avg <b>O(n log n)</b> · worst <b>O(n²)</b><br>
+      space <b>O(log n)</b> · in&#8209;place, unstable
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="lane" id="lane"></div>
+    <div class="bars" id="bars"></div>
+    <div class="axis"></div>
+  </div>
+
+  <div class="info">
+    <div>
+      <h3>Counters</h3>
+      <div class="stats-row"><span>Comparisons</span><b id="cmpCount">0</b></div>
+      <div class="stats-row"><span>Swaps</span><b id="swapCount">0</b></div>
+      <div class="stats-row"><span>Step</span><b id="stepCount">0 / 0</b></div>
+    </div>
+    <div>
+      <h3>Status</h3>
+      <div id="status">Press <b>Play</b> or <b>Step</b> to begin sorting.</div>
+    </div>
+    <div>
+      <h3>Call stack</h3>
+      <div id="stack">—</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="ctrl">
+      <label>Array size <span class="val" id="sizeVal">28</span></label>
+      <input type="range" id="sizeSlider" min="5" max="60" value="28">
+    </div>
+    <div class="ctrl">
+      <label>Speed <span class="val" id="speedVal">x5</span></label>
+      <input type="range" id="speedSlider" min="1" max="10" value="5">
+    </div>
+    <div class="text-ctrl">
+      <input type="text" id="customInput" placeholder="custom array e.g. 9, 2, 7, 1, 5">
+      <button id="setCustom">Set</button>
+    </div>
+
+    <div class="actions">
+      <div class="row">
+        <button id="playBtn" class="primary">▶ Play</button>
+        <button id="stepBack">⏮ Step back</button>
+        <button id="stepFwd">Step ⏭</button>
+        <button id="shuffleBtn">⤮ Shuffle</button>
+        <button id="resetBtn">↺ Reset</button>
+      </div>
+      <div class="hint"><kbd>space</kbd> play/pause &nbsp; <kbd>→</kbd> step &nbsp; <kbd>←</kbd> back &nbsp; <kbd>r</kbd> shuffle</div>
+    </div>
+  </div>
+
+  <footer>
+    <span>Lomuto partition scheme · last element as pivot</span>
+    <span>built with HTML, CSS &amp; vanilla JS — no dependencies</span>
+  </footer>
+</div>
+
+<script>
+(function(){
+  const barsEl = document.getElementById('bars');
+  const laneEl = document.getElementById('lane');
+  const statusEl = document.getElementById('status');
+  const stackEl = document.getElementById('stack');
+  const cmpEl = document.getElementById('cmpCount');
+  const swapEl = document.getElementById('swapCount');
+  const stepEl = document.getElementById('stepCount');
+  const sizeSlider = document.getElementById('sizeSlider');
+  const speedSlider = document.getElementById('speedSlider');
+  const sizeVal = document.getElementById('sizeVal');
+  const speedVal = document.getElementById('speedVal');
+  const playBtn = document.getElementById('playBtn');
+  const stepFwdBtn = document.getElementById('stepFwd');
+  const stepBackBtn = document.getElementById('stepBack');
+  const shuffleBtn = document.getElementById('shuffleBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const customInput = document.getElementById('customInput');
+  const setCustomBtn = document.getElementById('setCustom');
+
+  let baseArray = [];
+  let steps = [];
+  let current = 0;
+  let playing = false;
+  let timer = null;
+  let lastSwapKey = '';
+
+  function randomArray(n){
+    const arr = [];
+    for(let i=0;i<n;i++) arr.push(Math.floor(Math.random()*94)+5);
+    return arr;
+  }
+
+  // ---------- build the full sequence of visual "steps" for a given array ----------
+  function buildSteps(initial){
+    const arr = initial.slice();
+    const steps = [];
+    let comparisons = 0, swaps = 0;
+    const sortedSet = new Set();
+
+    function snap(extra){
+      steps.push({
+        array: arr.slice(),
+        pivot: extra.pivot ?? null,
+        i: extra.i ?? null,
+        j: extra.j ?? null,
+        range: extra.range ?? null,
+        swapped: extra.swapped ?? null,
+        sorted: Array.from(sortedSet),
+        message: extra.message,
+        comparisons, swaps,
+        stack: (extra.stack || []).slice()
+      });
+    }
+
+    function qs(lo, hi, stack){
+      stack.push([lo, hi]);
+      if(lo > hi){ stack.pop(); return; }
+      if(lo === hi){
+        sortedSet.add(lo);
+        snap({range:[lo,hi], message:`Subarray of one element at index ${lo} — already in place.`, stack});
+        stack.pop();
+        return;
+      }
+      const pivotVal = arr[hi];
+      snap({range:[lo,hi], pivot:hi, message:`New partition [${lo}..${hi}]. Pivot = ${pivotVal} (index ${hi}).`, stack});
+      let i = lo - 1;
+      for(let j = lo; j < hi; j++){
+        comparisons++;
+        snap({range:[lo,hi], pivot:hi, i, j, message:`Comparing a[${j}]=${arr[j]} with pivot ${pivotVal}.`, stack});
+        if(arr[j] < pivotVal){
+          i++;
+          if(i !== j){
+            [arr[i], arr[j]] = [arr[j], arr[i]];
+            swaps++;
+            snap({range:[lo,hi], pivot:hi, i, j, swapped:[i,j], message:`${arr[j]} < pivot → swap index ${i} and ${j}.`, stack});
+          } else {
+            snap({range:[lo,hi], pivot:hi, i, j, message:`${arr[j]} < pivot, already in its place at index ${i}.`, stack});
+          }
+        }
+      }
+      i++;
+      if(i !== hi){
+        [arr[i], arr[hi]] = [arr[hi], arr[i]];
+        swaps++;
+      }
+      sortedSet.add(i);
+      snap({range:[lo,hi], pivot:i, swapped:[i,hi], message:`Pivot ${pivotVal} placed at index ${i}. Left < pivot ≤ right.`, stack});
+      qs(lo, i - 1, stack);
+      qs(i + 1, hi, stack);
+      stack.pop();
+    }
+
+    snap({message:'Initial array. Nothing sorted yet.', stack:[]});
+    if(arr.length > 1) qs(0, arr.length - 1, []);
+    else if(arr.length === 1) sortedSet.add(0);
+
+    for(let k=0;k<arr.length;k++) sortedSet.add(k);
+    snap({sorted: undefined, message:'Array fully sorted. ✓', stack:[]});
+    steps[steps.length-1].sorted = Array.from({length:arr.length}, (_,k)=>k);
+    return steps;
+  }
+
+  // ---------- rendering ----------
+  function render(){
+    const f = steps[current];
+    if(!f) return;
+    const max = Math.max(...f.array, 1);
+    const n = f.array.length;
+
+    // bars
+    barsEl.innerHTML = '';
+    laneEl.innerHTML = '';
+    const sortedSet = new Set(f.sorted || []);
+    const inRange = f.range ? (idx)=> idx>=f.range[0] && idx<=f.range[1] : ()=>false;
+
+    f.array.forEach((v, idx) => {
+      const bar = document.createElement('div');
+      bar.className = 'bar';
+      bar.style.height = (v/max*100) + '%';
+
+      if(sortedSet.has(idx)) bar.classList.add('sorted');
+      else if(inRange(idx)) bar.classList.add('inrange');
+
+      if(idx === f.i || idx === f.j) bar.classList.add('compare');
+      if(idx === f.pivot) bar.classList.add('pivot');
+
+      const swapKey = f.swapped ? f.swapped.join('-') + '@' + current : '';
+      if(f.swapped && (idx === f.swapped[0] || idx === f.swapped[1]) && swapKey !== lastSwapKey){
+        bar.classList.add('flash');
+      }
+
+      if(n <= 40){
+        const val = document.createElement('span');
+        val.className = 'val';
+        val.textContent = v;
+        bar.appendChild(val);
+      } else {
+        bar.classList.add('active');
+      }
+      barsEl.appendChild(bar);
+    });
+    if(f.swapped) lastSwapKey = f.swapped.join('-') + '@' + current;
+
+    // pointer flags (i / j / p) positioned over the bar lane
+    const flagDefs = [];
+    if(f.pivot !== null && f.pivot !== undefined) flagDefs.push({idx:f.pivot, label:'p', cls:'p'});
+    if(f.i !== null && f.i !== undefined && f.i !== f.pivot) flagDefs.push({idx:f.i, label:'i', cls:''});
+    if(f.j !== null && f.j !== undefined && f.j !== f.pivot && f.j !== f.i) flagDefs.push({idx:f.j, label:'j', cls:''});
+
+    flagDefs.forEach(fl => {
+      const flag = document.createElement('div');
+      flag.className = 'flag ' + fl.cls;
+      const pct = ((fl.idx + 0.5) / n) * 100;
+      flag.style.left = pct + '%';
+      flag.innerHTML = `<span class="lbl">${fl.label}</span><span class="tri"></span>`;
+      laneEl.appendChild(flag);
+    });
+
+    // stats
+    cmpEl.textContent = f.comparisons;
+    swapEl.textContent = f.swaps;
+    stepEl.textContent = `${current} / ${steps.length - 1}`;
+    statusEl.innerHTML = f.message;
+
+    if(f.stack && f.stack.length){
+      stackEl.innerHTML = f.stack.map(r => `<b>[${r[0]}..${r[1]}]</b>`).join(' &rarr; ');
+    } else {
+      stackEl.textContent = current === steps.length - 1 ? 'empty — sort complete' : '—';
+    }
+
+    stepFwdBtn.disabled = current >= steps.length - 1;
+    stepBackBtn.disabled = current <= 0;
+  }
+
+  function rebuild(arr){
+    pause();
+    baseArray = arr.slice();
+    steps = buildSteps(baseArray);
+    current = 0;
+    lastSwapKey = '';
+    render();
+  }
+
+  // ---------- playback ----------
+  function speedToDelay(v){
+    // v: 1 (slow) .. 10 (fast)  ->  delay ms
+    return Math.round(900 - (v - 1) * (860/9));
+  }
+
+  function play(){
+    if(current >= steps.length - 1) current = 0;
+    playing = true;
+    playBtn.textContent = '⏸ Pause';
+    tick();
+  }
+  function pause(){
+    playing = false;
+    playBtn.textContent = '▶ Play';
+    if(timer) clearTimeout(timer);
+  }
+  function tick(){
+    if(!playing) return;
+    if(current >= steps.length - 1){ pause(); return; }
+    current++;
+    render();
+    timer = setTimeout(tick, speedToDelay(+speedSlider.value));
+  }
+
+  // ---------- controls ----------
+  playBtn.addEventListener('click', () => playing ? pause() : play());
+  stepFwdBtn.addEventListener('click', () => { pause(); if(current < steps.length-1){ current++; render(); } });
+  stepBackBtn.addEventListener('click', () => { pause(); if(current > 0){ current--; render(); } });
+  resetBtn.addEventListener('click', () => { pause(); current = 0; render(); });
+  shuffleBtn.addEventListener('click', () => rebuild(randomArray(+sizeSlider.value)));
+
+  sizeSlider.addEventListener('input', () => { sizeVal.textContent = sizeSlider.value; });
+  sizeSlider.addEventListener('change', () => rebuild(randomArray(+sizeSlider.value)));
+  speedSlider.addEventListener('input', () => { speedVal.textContent = 'x' + speedSlider.value; });
+
+  setCustomBtn.addEventListener('click', () => {
+    const parts = customInput.value.split(',').map(s => s.trim()).filter(s => s.length);
+    const nums = parts.map(Number);
+    if(nums.length < 2 || nums.some(v => Number.isNaN(v) || v < 0 || v > 999)){
+      statusEl.textContent = 'Enter at least two numbers, comma-separated (0–999), e.g. 9, 2, 7, 1, 5';
+      return;
+    }
+    sizeSlider.value = Math.min(60, Math.max(5, nums.length));
+    sizeVal.textContent = sizeSlider.value;
+    rebuild(nums);
+  });
+  customInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') setCustomBtn.click(); });
+
+  document.addEventListener('keydown', (e) => {
+    if(document.activeElement === customInput) return;
+    if(e.code === 'Space'){ e.preventDefault(); playing ? pause() : play(); }
+    if(e.code === 'ArrowRight'){ stepFwdBtn.click(); }
+    if(e.code === 'ArrowLeft'){ stepBackBtn.click(); }
+    if(e.key === 'r' || e.key === 'R'){ shuffleBtn.click(); }
+  });
+
+  // ---------- init ----------
+  rebuild(randomArray(+sizeSlider.value));
+})();
+</script>
+</body>
+</html>
